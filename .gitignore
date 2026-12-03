@@ -1,0 +1,16 @@
+# local data and secrets
+router.db*
+*.dpapi
+ntfy_topic.txt
+login_blocked.txt
+settings.json*
+run.log
+isp-evidence-*.txt
+# backups and caches
+*.bak
+*.bak-*
+__pycache__/
+# vendor manual and personal screenshots
+docs/*.pdf
+docs/screenshots/*
+!docs/screenshots/dashboard.png

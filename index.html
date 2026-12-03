@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Router Monitor</title>
+<link rel="icon" href="/favicon.ico?v=2" sizes="any"><link rel="icon" href="/icon.svg?v=2" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png?v=2">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#1c2230;--mut:#6b7385;--line:#e3e6ec;--ok:#1a8f4c;--warn:#c27d0e;--bad:#cc3333;--acc:#2563eb;--on-acc:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b1f29;--fg:#e8ebf2;--mut:#8b93a6;--line:#2a3040;--ok:#3ccf7a;--warn:#e8a93a;--bad:#ff6b6b;--acc:#6c9bff;--on-acc:#0b1220}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,Segoe UI,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-size:20px;margin:0}h2{font-size:14px;margin:0 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.sub{color:var(--mut);font-size:13px}
+.pill{padding:4px 12px;border-radius:99px;font-weight:600;color:#fff;background:var(--mut)}
+.pill.OK{background:var(--ok)}.pill.DNS_FAIL,.pill.WAN_DOWN{background:var(--warn)}.pill.ROUTER_DOWN,.pill.ROUTER_HUNG{background:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.grid .card{margin:0}.big{font-size:24px;font-weight:700}
+.gk{cursor:pointer;text-align:center;user-select:none;transition:border-color .15s}.gk:hover{border-color:var(--mut)}.gk:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.gk.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}.gk h2{margin-bottom:2px}.gk svg{display:block;width:100%;max-width:150px;margin:0 auto}
+.gk .big{font-size:20px;margin-top:-22px;position:relative}.gk .sub{margin-top:4px}
+.kd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.kd h2{margin:0}
+.kx{background:none;border:1px solid var(--line);color:var(--mut);border-radius:6px;cursor:pointer;padding:2px 8px}
+.kst{font-weight:700}.kst.ok{color:var(--ok)}.kst.warn{color:var(--warn)}.kst.bad{color:var(--bad)}
+.kt{max-width:520px;margin:8px 0}.kt td:first-child{color:var(--mut)}
+canvas{width:100%;height:220px;display:block;cursor:crosshair}
+.cw{position:relative}
+.tip{position:absolute;top:8px;pointer-events:none;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap;z-index:5}
+.tip b{display:block;margin-bottom:3px}.tip i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.legend .lg{cursor:pointer;user-select:none;padding:2px 6px;border-radius:6px;border:1px solid transparent}.legend .lg:hover{border-color:var(--line)}.legend .lg.off{opacity:.4;text-decoration:line-through}
+.legend span{margin-right:14px;font-size:12px;color:var(--mut)}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600}.k{font-weight:600}.k.ROUTER_DOWN,.k.ROUTER_HUNG{color:var(--bad)}.k.WAN_DOWN,.k.DNS_FAIL{color:var(--warn)}.k.PLANNED_REBOOT{color:var(--acc)}.rtl{font-size:12px;line-height:1.6}.rtl b{font-weight:600}
+.sug{padding:8px 10px;border-left:4px solid var(--mut);margin-bottom:8px;background:var(--bg);border-radius:4px}
+.sug.bad{border-color:var(--bad)}.sug.warn{border-color:var(--warn)}.sug.ok{border-color:var(--ok)}.sug.info{border-color:var(--acc)}
+.sug b{display:block}.sug span{color:var(--mut)}
+#toast{position:fixed;top:16px;right:16px;padding:10px 16px;border-radius:8px;color:#fff;font-weight:600;background:var(--ok);box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:9}#toast.err{background:var(--bad)}
+[hidden]{display:none!important}
+.tw{overflow-x:auto}.badge{display:inline-block;padding:1px 8px;border-radius:99px;font-weight:600;font-size:12px;color:#fff;background:var(--mut)}.badge.wired{background:var(--ok)}.badge.wifi{background:var(--acc)}
+.dt tbody{border-bottom:1px solid var(--line)}.dt tbody tr td{border-bottom:0}.dt tr.r1 td{padding-top:10px;padding-bottom:2px}
+.dt tr.r2 td{padding:0 8px 10px;color:var(--mut);font-size:12.5px}.dt tr.r2 td>span{display:inline-block;margin-right:22px}.dt tr.r2 b{color:var(--fg);font-weight:600}
+.badge.unknown{background:var(--mut)}
+.btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.seg{position:relative;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:2px;min-width:420px}
+.seg .thumb{position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/4);background:var(--acc);border-radius:99px;transform:translateX(calc(var(--i,0)*100%));transition:transform .22s ease}
+#seg button{position:relative;z-index:1;background:none;border:0;color:var(--mut);padding:4px 10px;border-radius:99px;cursor:pointer;font:inherit;font-size:13px;transition:color .2s}
+#seg button.on,#seg button.on:hover{color:var(--on-acc);font-weight:600;background:none}
+#seg button:hover{background:none;color:var(--fg)}
+button{font:inherit;font-size:13px;padding:4px 14px;border-radius:99px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer;transition:background .15s,color .15s}
+button:hover:not(:disabled){background:var(--acc);color:var(--on-acc)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+select{font:inherit;font-size:13px;background:var(--card);color:var(--fg);border:1px solid var(--acc);border-radius:99px;padding:3px 10px;cursor:pointer}
+select.bsel{appearance:none;-webkit-appearance:none;border:0;border-radius:99px;padding:2px 24px 2px 10px;font-weight:600;font-size:12px;color:#fff;background-color:var(--mut);background-repeat:no-repeat;background-position:right 8px center;background-size:10px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")}
+select.bsel.wifi{background-color:var(--acc)}select.bsel.wired{background-color:var(--ok)}select.bsel.unknown{background-color:var(--mut)}
+select.bsel option{background:var(--card);color:var(--fg);font-weight:400}
+input{font:inherit;font-size:13px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:99px;padding:4px 12px}
+input:focus{border-color:var(--acc)}
+.logs{max-height:260px;overflow:auto;font:12px/1.4 Consolas,monospace}
+details{margin:0}summary{cursor:pointer;color:var(--acc)}pre{margin:4px 0;white-space:pre-wrap;font-size:12px}
+.hdr-r{display:flex;align-items:center;gap:10px}
+.gear{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid var(--line);color:var(--mut)}
+.gear:hover:not(:disabled){background:var(--bg);color:var(--fg);border-color:var(--mut)}.gear svg{width:18px;height:18px}
+dialog#settings{border:1px solid var(--line);border-radius:14px;padding:0;background:var(--card);color:var(--fg);width:min(460px,calc(100vw - 24px));box-shadow:0 12px 40px rgba(0,0,0,.35)}
+dialog#settings::backdrop{background:rgba(0,0,0,.45)}
+.sd-h{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}.sd-h h3{margin:0;font-size:16px}
+.sd-b{padding:6px 18px 16px}.sd-sec{padding:14px 0;border-bottom:1px solid var(--line)}.sd-sec:last-child{border-bottom:0}
+.sd-row{display:flex;justify-content:space-between;align-items:center;gap:12px}.sd-t{font-weight:600}.sd-d{color:var(--mut);font-size:12.5px;margin-top:3px}
+.sw{position:relative;flex:none;width:44px;height:24px}.sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.sw span{position:absolute;inset:0;border-radius:99px;background:var(--line);transition:background .2s}
+.sw span::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sw input:checked+span{background:var(--ok)}.sw input:checked+span::after{transform:translateX(20px)}
+.sw input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}.sw input:disabled+span{opacity:.5}
+.pwrow{display:flex;gap:8px;margin-top:10px}.pwrow input{flex:1;min-width:0}
+.st-ok{color:var(--ok);font-weight:600}.st-no{color:var(--warn);font-weight:600}
+#sd-msg{margin-top:10px;font-size:13px;font-weight:600}#sd-msg.ok{color:var(--ok)}#sd-msg.err{color:var(--bad)}
+@media(max-width:600px){main{padding:12px}.seg{min-width:0;width:100%}#seg button{padding:4px 2px;font-size:12px}}
+</style></head><body><main>
+<header><div><h1 id="model">Router</h1><div class="sub" id="meta">connecting…</div></div><div class="hdr-r"><span class="pill" id="state">…</span>
+<button class="gear" id="gear" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div></header>
+<div id="wanflag" hidden style="background:#fde8e8;color:#8a1212;border:1px solid #e5484d;border-radius:12px;padding:12px 16px;margin:0 0 12px;font-weight:600"></div>
+<div class="grid" id="kpis"></div>
+<div class="grid" id="kpis2"></div>
+<div class="card" id="kdetail" hidden></div>
+<div class="card" id="kdetail2" hidden></div>
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2>Latency (ms)</h2>
+<select id="hours"><option value="1">1 hour</option><option value="6">6 hours</option><option value="24">24 hours</option><option value="168">7 days</option></select></div>
+<div class="cw"><canvas id="chart"></canvas><div class="tip" hidden></div></div>
+<div class="legend" id="leg-chart"></div>
+<div class="sub" style="margin-top:6px">These pings are measured from this PC, which is on a wired Ethernet cable. Wi-Fi devices see higher and more variable latency than this &mdash; see the Devices table for each device's own latency.</div></div>
+<div class="card"><h2>Router response time (ms) &mdash; load indicator</h2>
+<div class="cw"><canvas id="chart2"></canvas><div class="tip" hidden></div></div>
+<div class="legend" id="leg-chart2"></div>
+<div class="sub" style="margin-top:6px">Ping stays fast even when the router is struggling. If the web page or DNS line climbs or breaks while ping is flat, the router's processor is overloaded or hung &mdash; expect a crash soon after.</div></div>
+<div class="card"><h2>Network traffic (Mbps) &mdash; whole home network</h2>
+<div class="cw"><canvas id="chart3"></canvas><div class="tip" hidden></div></div>
+<div class="legend" id="leg-chart3"></div>
+<div class="sub" style="margin-top:6px" id="trafSub"></div></div>
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 style="margin:0">Internet use by device</h2>
+<div style="display:flex;align-items:center;gap:8px"><span class="sub" id="dtrafState">Off</span><label class="sw" title="Collect each device's internet use from the router while this page is open. Switches off by itself about 2 minutes after the page is closed."><input type="checkbox" id="dtrafOn" aria-label="Collect per-device internet use"><span></span></label></div></div><div id="dtraf" style="margin-top:8px"></div>
+<div class="sub" style="margin-top:6px" id="dtrafSub"></div></div>
+<div class="card"><h2>Suggestions</h2><div id="sugs"></div></div>
+<div class="card"><h2>Outages and reboots</h2><div id="events"></div></div>
+<div class="card"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><h2 style="margin:0">Long-term trend (daily)</h2>
+<div class="btns" style="margin:0"><select id="tmetric" aria-label="Trend metric"></select><select id="trange" aria-label="Trend range"><option value="30">30 days</option><option value="90">90 days</option><option value="365">1 year</option><option value="0">All</option></select></div></div>
+<div class="cw" style="margin-top:8px"><canvas id="trend" style="height:200px"></canvas><div class="tip" id="ttip" hidden></div></div>
+<div class="sub" id="tsub" style="margin-top:6px"></div></div>
+
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 id="devTitle">Devices on your network</h2><div class="btns"><div class="seg" id="seg" role="group" aria-label="Filter devices"><i class="thumb"></i><button data-v="all">All</button><button data-v="known">Known</button><button data-v="unknown">Unknown</button><button data-v="online">Currently connected</button></div><button id="allDetails">Show all details</button><button id="scan">Scan now</button></div></div>
+<div id="devs"><span class="sub">Scanning&hellip;</span></div>
+<div class="sub" style="margin-top:6px">Click a name to rename it. Names are found automatically when a device shares one; phones and tablets often hide theirs, so name those yourself. Custom names also appear in the router logs below.</div></div>
+<div class="card"><h2>Router logs (syslog)</h2><div class="logs" id="logs"></div></div>
+</main>
+<dialog id="settings" aria-labelledby="sd-title">
+ <div class="sd-h"><h3 id="sd-title">Settings</h3><button class="kx" id="sd-close" aria-label="Close">&#x2715;</button></div>
+ <div class="sd-b">
+  <div class="sd-sec"><div class="sd-row"><div><div class="sd-t">Auto-fix missed ISP renewals</div>
+   <div class="sd-d">When the router misses a lease renewal, the monitor restarts its internet connection so it asks the ISP for a fresh lease (a few seconds without internet).</div></div>
+   <label class="sw"><input type="checkbox" id="sd-auto" aria-label="Auto-fix missed ISP renewals"><span></span></label></div>
+   <div class="sd-row" style="margin-top:12px"><div><div class="sd-t">Reboot the router if that fails</div>
+   <div class="sd-d">If that doesn't get a lease, the monitor restarts the router (about 2-3 min without Wi-Fi or internet). At most once an hour.</div></div>
+   <label class="sw"><input type="checkbox" id="sd-reboot" aria-label="Reboot the router if auto-fix fails"><span></span></label></div>
+   <div class="sd-d" id="sd-last"></div></div>
+  <div class="sd-sec"><div class="sd-row"><div class="sd-t">Router admin login</div><span id="sd-pwst"></span></div>
+   <div class="sd-d">Needed for auto-fix. Checked against the router before it is saved, then stored encrypted for your Windows account on this PC.</div>
+   <form class="pwrow" id="sd-form" autocomplete="off"><input type="text" id="sd-user" placeholder="Username" autocomplete="off" spellcheck="false" aria-label="Router admin username" style="max-width:9em"><input type="password" id="sd-pw" placeholder="New password" autocomplete="new-password" aria-label="Router admin password"><button type="submit" id="sd-save">Save</button></form>
+   <div class="pwrow"><button type="button" id="sd-test">Test router login</button></div>
+   <div id="sd-msg" role="status"></div></div>
+  <div class="sd-sec"><div class="sd-row"><div><div class="sd-t">Treat planned reboots as reboots, not outages</div>
+   <div class="sd-d">A short drop (under 10 min) that starts at the router's scheduled reboot time, or right after you press Reboot here, is recorded as a "Planned reboot" with how long each step took. It doesn't count towards uptime, outages or suggestions. Longer ones still count as outages.</div></div>
+   <label class="sw"><input type="checkbox" id="sd-planned" aria-label="Treat planned reboots as reboots, not outages"><span></span></label></div>
+   <div class="pwrow" style="align-items:center"><span class="sd-d" id="sd-sched" style="flex:1"></span><button type="button" id="sd-schedref">Re-read from router</button></div></div>
+  <div class="sd-sec"><div class="sd-t">Internet plan speed</div>
+   <div class="sd-d">Used to judge when the network was busy during an outage. Leave empty to use the busiest 1% of the last 7 days instead.</div>
+   <form class="pwrow" id="sd-planform" autocomplete="off"><input type="number" id="sd-pdown" min="0" step="any" placeholder="Download Mbps" aria-label="Plan download speed in Mbps"><input type="number" id="sd-pup" min="0" step="any" placeholder="Upload Mbps" aria-label="Plan upload speed in Mbps"><button type="submit" id="sd-plansave">Save</button></form>
+   <div id="sd-planmsg" role="status" style="margin-top:10px;font-size:13px;font-weight:600"></div></div>
+  <div class="sd-sec"><div class="sd-t">Router actions</div>
+   <div class="sd-d"><b>Restart WAN</b> restarts the router's internet connection and gets a fresh ISP lease: a few seconds without internet, Wi-Fi stays up. <b>Reboot</b> restarts the router: Wi-Fi and internet go down for about 2-3 min.</div>
+   <div class="pwrow"><button type="button" class="ra" data-a="renew">Restart WAN</button><button type="button" class="ra" data-a="reboot">Reboot</button></div>
+   <div id="sd-ramsg" role="status" style="margin-top:10px;font-size:13px;font-weight:600"></div></div>
+  <div class="sd-sec"><div class="sd-row"><div class="sd-t">Phone alerts (ntfy)</div><span id="sd-ntst"></span></div>
+   <div class="sd-d">Subscribe to this topic in the ntfy app. Anyone who knows the topic can read the alerts, so keep it random and private. Leave it empty to turn phone alerts off.</div>
+   <form class="pwrow" id="sd-ntform" autocomplete="off"><input type="text" id="sd-nt" placeholder="No topic: phone alerts off" spellcheck="false" aria-label="ntfy topic"><button type="submit" id="sd-ntsave">Save</button></form>
+   <div class="pwrow"><button type="button" id="sd-ntgen">Generate new topic</button><button type="button" id="sd-nttest">Send test alert</button></div>
+   <div class="sd-d" id="sd-ntnote"></div>
+   <div id="sd-ntmsg" role="status" style="margin-top:10px;font-size:13px;font-weight:600"></div></div>
+  <div class="sd-d" id="sd-ro" hidden>Settings can only be changed on the PC running the monitor.</div>
+ </div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+const detState=new Map();
+document.addEventListener("toggle",e=>{const d=e.target;if(d.tagName==="DETAILS"&&d.dataset.key)detState.set(d.dataset.key,d.open)},true);
+const keepOpen=r=>r.querySelectorAll("details[data-key]").forEach(d=>{if(detState.has(d.dataset.key)&&d.open!==detState.get(d.dataset.key))d.open=detState.get(d.dataset.key)});
+const setHTML=(el,h)=>{if(el._h===h)return false;const sc=[...el.querySelectorAll("pre,.logs")].map(n=>n.scrollTop);el._h=h;el.innerHTML=h;keepOpen(el);el.querySelectorAll("pre,.logs").forEach((n,i)=>{if(sc[i])n.scrollTop=sc[i]});return true};
+const KIND={ROUTER_DOWN:"Router unreachable (crash/reboot/cable)",ROUTER_HUNG:"Router hung (pings but UI+DNS dead)",WAN_DOWN:"Internet down (router OK → DSL/ISP)",DNS_FAIL:"Router DNS failing",OK:"All good",STARTING:"Starting…"};
+const fmt=t=>new Date(t*1000).toLocaleString();
+const dur=s=>s<60?Math.round(s)+"s":s<3600?Math.round(s/60)+"m":(s/3600).toFixed(1)+"h";
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const j=u=>fetch(u).then(r=>r.json());
+let evAll=[],showDis=false,evCache=[],KD=null,kSel=null;
+const ms=v=>v==null?"—":v.toFixed(v<10?1:0)+" ms";
+const lvl=(v,w,b)=>v==null||v>=b?"bad":v>=w?"warn":"ok";
+const upl=p=>p==null?"bad":p>=99.5?"ok":p>=98?"warn":"bad";
+const LV={ok:"Good",warn:"Watch",bad:"Poor"};
+const KM={
+ gw:{t:"Router ping",lat:1,k:"gw",i:1,w:10,b:20,max:20,sec:["Router web page","web",2],what:"How long a tiny test packet takes to travel from this PC to the router and back. It covers the cable and the router's network stack only. Ping stays fast even when the router is struggling, so use the web page time and DNS to judge load.",scale:"Good under 10 ms, watch 10-20 ms, poor above 20 ms or no reply. The arc is full at 20 ms."},
+ net:{t:"Internet ping",lat:1,k:"net1",i:4,w:50,b:100,max:100,sec:["8.8.8.8","net2",5],what:"Round-trip time from this PC to a server on the internet (1.1.1.1, with 8.8.8.8 as a second check). It includes the router and your DSL/ISP line, so it shows the quality of the connection beyond your home.",scale:"Good under 50 ms, watch 50-100 ms, poor above 100 ms or no reply. The arc is full at 100 ms."},
+ dns:{t:"DNS",lat:1,k:"dns",i:3,w:50,b:100,max:100,sec:["Public DNS (1.1.1.1)","pubdns",6],what:"How long the router takes to answer a name lookup (turning a site name into an address). If this is much slower than the public DNS reference while ping is fine, the router's DNS service is the bottleneck, and it may be overloaded.",scale:"Good under 50 ms, watch 50-100 ms, poor above 100 ms or no reply. The arc is full at 100 ms."},
+ h24:{t:"Healthy 24h",up:"h24",hrs:24,what:"The share of the last 24 hours with no outage recorded (router unreachable, router hung, internet down or DNS failing).",scale:"Good at 99.5% or more, watch 98-99.5%, poor below 98%. The arc covers 90-100%."},
+ h168:{t:"Healthy 7d",up:"h168",hrs:168,what:"The share of the last 7 days with no outage recorded. A longer view than 24h, so it shows whether problems are a one-off or a pattern.",scale:"Good at 99.5% or more, watch 98-99.5%, poor below 98%. The arc covers 90-100%."},
+ att:{t:"Noisy devices",log:"att",what:"The router's firewall logs an alert (ATT) whenever it sees a packet that doesn't belong to a connection it knows about, such as a stray SYN-ACK. A few per device is normal background noise from phones and browsers. A device that suddenly produces far more than its neighbours, or fires bursts within seconds, may be malfunctioning, infected, scanning the network, or confused by a bad connection.",scale:"Counts the busiest device over the last hour. Good under 60, watch 60-200, poor above 200 or a burst of 20+ alerts in 10 seconds. The arc is full at 200."},
+ dhcp:{t:"DHCP health",log:"dhcp",what:"DHCP is how devices get their IP address from the router. Problems here show up as devices dropping off, 'no internet' on one device, or an address conflict. This card looks for refused requests (NAK), clients asking again and again within minutes (a stuck or flapping connection), new devices that joined, and the router's own address renewals from your ISP.",scale:"Good when nothing is wrong. Watch when a new device joined in the last 24h. Poor on any refused request (NAK) or a client making 8+ requests in 10 minutes (leases normally last 24h)."},
+ evid:{t:"Outage evidence",log:"evid",what:"For each outage in the last 7 days, this shows what the router itself was logging in the 90 seconds before, during and after. Router restarts, link changes and DHCP renewals around the same moment point to the real cause.",scale:"Good when no outage happened in the last 24h. Watch when there was one, poor when the router itself was unreachable or hung."},
+ sil:{t:"Log silence",log:"sil",what:"How long since the router last sent a log line. Your router normally logs something every few minutes, so a long silence is a clue. If pings still work but the logs stopped, the router's log sending has failed. If the logs stopped at the same time as an outage, the router most likely crashed or lost power, and it didn't get a chance to say why.",scale:"Good under 5 minutes since the last line, watch 5-15 minutes, poor over 15 minutes. The arc is full at 15 minutes."},
+ rbt:{t:"Scheduled reboots",log:"rbt",what:"Your router restarts itself on a schedule, and you can also restart it with the Reboot button in Settings. Each planned reboot is recorded step by step: when the router went offline, when it answered again, when the ISP gave it an internet address (lease), and when the internet worked again. Planned reboots are not counted as outages. This card shows whether they keep going smoothly.",scale:"Good when the last reboot had the internet back within 2 minutes. Watch at 2-10 minutes. Poor when a scheduled reboot didn't happen, or the router stayed down 10+ minutes (that one counts as an outage). The arc is full at 3 minutes."}
+};
+const nmIp=ip=>{const d=lastDv.find(x=>x.ip===ip);return d?dname(d):""};
+const nmMac=m=>{const d=lastDv.find(x=>(x.mac||"").toLowerCase()===String(m).toLowerCase());return d?dname(d):""};
+const who=(ip,mac)=>{const n=ip?nmIp(ip):nmMac(mac);return n?`<b>${esc(n)}</b> <span class="sub">${esc(ip||mac)}</span>`:esc(ip||mac)};
+const spark=b=>{const mx=Math.max(...b,1);return`<svg viewBox="0 0 96 20" width="96" height="20" aria-hidden="true">${b.map((v,i)=>`<rect x="${i*4}" y="${20-(v?Math.max(v/mx*19,1):0)}" width="3" height="${v?Math.max(v/mx*19,1):0}" fill="var(--acc)"/>`).join("")}</svg>`};
+const ago2=t=>t?dur(Date.now()/1000-t)+" ago":"never";
+const ss=t=>t==null?"—":t<60?Math.round(t)+"s":Math.floor(t/60)+"m "+Math.round(t%60)+"s";
+const schedShort=c=>c?(c.days==="daily"?"daily":"every "+[].concat(c.days).map(d=>["","Mon","Tue","Wed","Thu","Fri","Sat","Sun"][d]||"day "+d).join(", "))+" at "+String(c.hour).padStart(2,"0")+":"+String(c.minute).padStart(2,"0"):"";
+const RB_PH=[["Going offline","var(--mut)"],["Router restarting","var(--warn)"],["Getting ISP lease","var(--acc)"],["Internet coming up","var(--ok)"]];
+function rbPhases(i){   // seconds spent in each step, from the recorded timeline
+ const r=i.reboot,s=i.start,rel=t=>t==null?null:Math.max(0,t-s);
+ const off=rel(r.router_unreachable),back=rel(r.router_back),lease=rel(r.isp_lease),net=rel(r.internet_back)??r.total_secs;
+ const a=off??0,b=back!=null?Math.max(0,back-a):0,c=lease!=null&&back!=null?Math.max(0,lease-back):0,d=Math.max(0,net-a-b-c);
+ return{p:[a,b,c,d],web:rel(r.router_web_back),total:r.total_secs}}
+function rbChart(items){   // horizontal stacked bars, oldest at the top
+ const it=items.slice(0,14).reverse();if(!it.length)return"";
+ const W=640,L=120,R=56,H=22,mx=Math.max(...it.map(i=>i.reboot.total_secs),60),sx=(W-L-R)/mx;
+ const rows=it.map((i,n)=>{const ph=rbPhases(i),y=n*H+4;let x=L;
+  const seg=ph.p.map((v,k)=>{const w=v*sx,r=`<rect x="${x.toFixed(1)}" y="${y}" width="${Math.max(w,0).toFixed(1)}" height="${H-8}" fill="${RB_PH[k][1]}"><title>${RB_PH[k][0]}: ${ss(v)}</title></rect>`;x+=w;return r}).join("");
+  const web=ph.web!=null?`<line x1="${(L+ph.web*sx).toFixed(1)}" x2="${(L+ph.web*sx).toFixed(1)}" y1="${y-2}" y2="${y+H-6}" stroke="var(--fg)" stroke-width="2"><title>Router web page back: +${Math.round(ph.web)}s</title></line>`:"";
+  const d=new Date(i.start*1000);
+  return`<text x="${L-8}" y="${y+H/2}" text-anchor="end" dominant-baseline="middle" font-size="11" fill="var(--mut)">${d.toLocaleDateString(undefined,{day:"numeric",month:"short"})} ${d.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}${i.scheduled?"":" ●"}</text>${seg}${web}<text x="${x+6}" y="${y+H/2}" dominant-baseline="middle" font-size="11" fill="var(--fg)">${ss(ph.total)}</text>`}).join("");
+ const ticks=[];for(let t=0;t<=mx;t+=mx>240?60:30)ticks.push(`<line x1="${L+t*sx}" x2="${L+t*sx}" y1="0" y2="${it.length*H}" stroke="var(--line)"/><text x="${L+t*sx}" y="${it.length*H+12}" text-anchor="middle" font-size="10" fill="var(--mut)">${t}s</text>`);
+ const leg=RB_PH.map(([n,c])=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:10px;height:10px;background:${c};display:inline-block;border-radius:2px"></i>${n}</span>`).join("")+`<span style="display:inline-flex;align-items:center;gap:4px"><i style="width:2px;height:12px;background:var(--fg);display:inline-block"></i>Router web page back</span>`+(it.some(i=>!i.scheduled)?`<span style="margin-left:12px">● = from the Reboot button</span>`:"");
+ return`<svg viewBox="0 0 ${W} ${it.length*H+18}" width="100%" role="img" aria-label="Time each reboot took, split into steps">${ticks.join("")}${rows}</svg><div class="sub" style="margin-top:4px">${leg}</div>`}
+function lval(id){
+ const li=KD.li,now=Date.now()/1000;
+ if(!li)return{txt:"—",f:0,c:"ok",sub:"loading…"};
+ if(id==="rbt"){const r=li.reboots;if(!r)return{txt:"—",f:0,c:"ok",sub:"no data"};
+  const it=r.items.filter(i=>i.reboot),last=it[0],pr=r.problems[0],bad=pr&&(!last||pr.slot>last.start);
+  if(bad)return{txt:pr.what==="missed"?"Missed":"Overran",f:1,c:"bad",sub:"scheduled "+fmt(pr.slot)};
+  if(!last)return{txt:"None yet",f:.03,c:"ok",sub:r.schedule?"router reboots "+schedShort(r.schedule):"no schedule set on router"};
+  const t=last.reboot.total_secs,avg=it.reduce((a,i)=>a+i.reboot.total_secs,0)/it.length;
+  return{txt:ss(t),f:Math.min(t/180,1)||.03,c:t>=600?"bad":t>=120?"warn":"ok",sub:"last "+ago2(last.start)+" · avg "+ss(avg)+" ("+it.length+")"}}
+ if(id==="att"){const d=li.att.devices.filter(x=>x.ip!=="unknown")[0];if(!d)return{txt:"Quiet",f:.03,c:"ok",sub:li.log_total?"no alerts in 24h":"no router logs yet"};
+  const c=d.h1>=200||d.burst>=20?"bad":d.h1>=60?"warn":"ok";return{txt:d.h1+"/h",f:Math.min(d.h1/200,1),c,sub:"top: "+(nmIp(d.ip)||d.ip)}}
+ if(id==="dhcp"){const h=li.dhcp,n=h.naks+h.loops.length,nw=h.new_devices.length;
+  return{txt:n?n+" issue"+(n>1?"s":""):"Healthy",f:Math.min((n+nw*.3)/4,1)||.03,c:n?"bad":nw?"warn":"ok",sub:nw?nw+" new device"+(nw>1?"s":"")+" (24h)":h.requests+" lease requests"}}
+ if(id==="sil"){const c=li.silence.cur;if(c==null)return{txt:"No logs",f:1,c:"warn",sub:"router isn't sending logs"};const m=c/60;
+  return{txt:dur(c),f:Math.min(m/15,1)||.03,c:m>=15?"bad":m>=5?"warn":"ok",sub:"longest in 24h: "+dur(li.silence.longest)}}
+ const o=li.outages.filter(e=>e.start>now-86400),ev=li.outages.filter(e=>e.total>0).length;
+ const c=o.some(e=>/^ROUTER_/.test(e.kind))?"bad":o.length?"warn":"ok";
+ return{txt:o.length?o.length+" outage"+(o.length>1?"s":""):"None",f:Math.min(o.length/3,1)||.03,c,sub:li.outages.length?ev+" of "+li.outages.length+" (7d) have logs":li.log_total+" log lines stored"};
+}
+function ldetail(id){
+ const li=KD.li;if(!li)return"";
+ if(id==="rbt"){const r=li.reboots,it=r.items.filter(i=>i.reboot);
+  const head=`<div style="margin:6px 0">${r.schedule?`The router is set to reboot <b>${schedShort(r.schedule)}</b>.`:"The router has no reboot schedule set; only reboots from the Reboot button are recorded."} Shows the last 30 days.</div>`;
+  const prob=r.problems.length?`<table class="kt" style="max-width:none"><tr><th>Scheduled for</th><th>What happened</th></tr>${r.problems.map(p=>`<tr><td>${fmt(p.slot)}</td><td>${p.what==="missed"?`<span class="kst bad">No reboot seen.</span> The monitor was running but the router never went offline. Check the schedule under Management &gt; System on the router, and that its clock is right.`:`<span class="kst bad">Didn't come back properly.</span> ${esc(KIND[p.event.kind]||p.event.kind)} for ${p.event.end?dur(p.event.end-p.event.start):"still ongoing"}, so it counts as an outage.`}</td></tr>`).join("")}</table>`:"";
+  if(!it.length)return head+prob+`<div class="sub">No planned reboots recorded yet. The next one will appear here with each step timed.</div>`;
+  const T=it.map(i=>i.reboot.total_secs),avg=T.reduce((a,b)=>a+b,0)/T.length,P=it.map(rbPhases),pa=k=>P.reduce((a,p)=>a+p.p[k],0)/P.length;
+  const nIp=it.filter(i=>i.reboot.ip_changed).length,nS=it.filter(i=>i.scheduled).length;
+  const sum=`<table class="kt" style="max-width:none"><tr><td>Reboots recorded</td><td>${it.length} (${nS} scheduled, ${it.length-nS} from the Reboot button)</td></tr><tr><td>Internet back after</td><td>average <b>${ss(avg)}</b> · fastest ${ss(Math.min(...T))} · slowest ${ss(Math.max(...T))}</td></tr><tr><td>Average per step</td><td>${RB_PH.map(([n],k)=>n+" "+ss(pa(k))).join(" · ")}</td></tr><tr><td>Internet address (WAN IP)</td><td>${nIp} of ${it.length} reboot(s) got a new address from the ISP${nIp?". Anything that relies on your home address (remote access, allow-lists) needs to cope with that.":"."}</td></tr></table>`;
+  const tbl=`<table class="kt" style="max-width:none"><tr><th>When</th><th>Cause</th><th>Offline</th><th>Router back</th><th>Web page</th><th>ISP lease</th><th>Internet</th><th>Total</th><th>WAN IP</th></tr>${it.map(i=>{const x=i.reboot,at=t=>t?"+"+Math.round(t-i.start)+"s":"—";
+   return`<tr${i.dismissed?' style="opacity:.55"':""}><td>${fmt(i.start)}</td><td>${i.scheduled?"Schedule":"Reboot button"}</td><td>${at(x.router_unreachable)}</td><td>${at(x.router_back)}</td><td>${at(x.router_web_back)}</td><td>${at(x.isp_lease)}</td><td>${at(x.internet_back)}</td><td><b>${ss(x.total_secs)}</b></td><td>${x.wan_ip?(x.ip_changed?`<span class="kst warn">new</span> ${esc(x.wan_ip)}`:"same "+esc(x.wan_ip)):"—"}</td></tr>`}).join("")}</table><div class="sub">Times are seconds from the moment the monitor first saw the router drop. The monitor checks every 5 seconds, so each step is accurate to about 5 seconds.</div>`;
+  const logs=it.slice(0,7).map(i=>`<details data-key="rb${i.id}" style="margin:6px 0"><summary>${fmt(i.start)} &middot; ${i.lines.length} router log line(s)</summary>${i.lines.length?`<pre>${i.lines.map(l=>"+"+Math.round(l[0]-i.start)+"s  "+esc(l[1])).join("\n")}</pre>`:`<div class="sub">The router sent no log lines around this reboot.</div>`}</details>`).join("");
+  return head+prob+sum+`<h3 style="margin:14px 0 6px;font-size:14px">Time each reboot took</h3>`+rbChart(it)+`<h3 style="margin:14px 0 6px;font-size:14px">Step by step</h3>`+tbl+`<h3 style="margin:14px 0 6px;font-size:14px">What the router logged</h3>`+logs}
+ if(id==="att"){const ds=li.att.devices;
+  const tips=[];const t=ds.filter(d=>d.ip!=="unknown"&&(d.h1>=60||d.burst>=20));
+  tips.push(t.length?`<b>${t.length} device(s) are well above normal.</b> Check each one in the Devices table. If it is a phone or smart device, restart it or forget and rejoin Wi-Fi; if it is a PC or something you don't recognise, scan it and consider blocking it.`:`Nothing stands out. Every device is within normal background noise, so no action is needed.`);
+  if(li.att.wan)tips.push(`${li.att.wan} alert(s) came from the internet side (WAN) in the last 24h. A few are routine scans from the internet that the firewall blocked.`);
+  return`<table class="kt" style="max-width:none"><tr><th>Device</th><th>Last hour</th><th>24h</th><th>Worst 10s burst</th><th>24h trend</th><th>Last alert</th></tr>${ds.length?ds.map(d=>`<tr><td>${d.ip==="unknown"?"Unidentified (no address in log)":who(d.ip)}</td><td>${d.h1}</td><td>${d.h24}</td><td>${d.burst}</td><td>${spark(d.buckets)}</td><td>${ago2(d.last)}</td></tr>`).join(""):`<tr><td colspan="6">No alerts in the last 24h.</td></tr>`}</table><div class="sub">${tips.join("<br>")}</div>`}
+ if(id==="dhcp"){const h=li.dhcp,r=[];
+  r.push(`<tr><td>Refused requests (NAK)</td><td>${h.naks?`<span class="kst bad">${h.naks}</span> &mdash; a device asked for an address the router wouldn't give. Usually a device that moved between networks or an address conflict; it fixes itself after reconnecting, but repeats point to two DHCP servers or a stale lease.`:"none in 24h"}</td></tr>`);
+  r.push(`<tr><td>Clients stuck asking</td><td>${h.loops.length?h.loops.map(l=>`<div><span class="kst bad">${who(null,l.mac.replace(" (discover)",""))}</span> made ${l.burst} requests within 10 min (${l.total} in 24h). A healthy client asks about twice a day. Suspect weak Wi-Fi signal, a device waking repeatedly, or a bad network driver.</div>`).join(""):"none &mdash; no client is repeatedly requesting"}</td></tr>`);
+  r.push(`<tr><td>New devices (24h)</td><td>${h.new_devices.length?h.new_devices.map(d=>`<div>${esc(d.name||"Unnamed")} <span class="sub">${esc(d.ip)} &middot; ${esc(d.mac)} &middot; first seen ${ago2(d.first_seen)}</span></div>`).join("")+`<div class="sub">If you don't recognise one, name or block it. Phones using a private Wi-Fi address can show as new after that setting changes.</div>`:"none"}</td></tr>`);
+  r.push(`<tr><td>Router's own address (ISP)</td><td>${h.wan_renewals?`${h.wan_renewals} renewal(s), last ${ago2(h.wan_last)}; address${h.wan_ips.length>1?"es":""}: ${h.wan_ips.map(esc).join(", ")}. ${h.wan_ips.length>1?"<b>The address changed</b> &mdash; compare with outage times.":"Address unchanged."}`:"no renewals logged in 24h"}</td></tr>`);
+  return`<table class="kt" style="max-width:none">${r.join("")}</table>`}
+ if(id==="sil"){const z=li.silence,WHY={monitor:"This PC's monitor wasn't running, so it isn't the router's fault.",outage:"Lined up with an outage",silent:"Router was reachable but sent no logs: check the syslog setting."};
+  const cur=z.cur==null?`The router has not sent any logs to this PC yet. See the setup tip under Suggestions.`:z.cur>=900?`<b>The router has been silent for ${dur(z.cur)}.</b> If the Router ping tile is still green, the router is up but has stopped sending logs (re-save the syslog setting or reboot it). If ping is also failing, it has probably crashed or lost power.`:z.cur>=300?`Quiet for ${dur(z.cur)}, longer than usual but not alarming yet.`:`Logs are arriving normally (last line ${dur(z.cur)} ago).`;
+  return`<div style="margin:6px 0">${cur}</div><table class="kt" style="max-width:none"><tr><th>Silent from</th><th>To</th><th>Length</th><th>What it likely was</th></tr>${z.gaps.length?z.gaps.map(g=>`<tr><td>${fmt(g.start)}</td><td>${g.end?fmt(g.end):"still silent"}</td><td>${dur(g.len)}</td><td>${g.why==="outage"?`<span class="k ${g.kinds[0]}">${g.kinds.map(k=>esc(KIND[k]||k)).join(", ")}</span>`:esc(WHY[g.why])}</td></tr>`).join(""):`<tr><td colspan="4">No silences of 5 minutes or more in the last 24h.</td></tr>`}</table><div class="sub">Looks at the last 24 hours. The longest quiet stretch was ${dur(z.longest)}; anything over 5 minutes is listed above.</div>`}
+ const o=li.outages;
+ return o.length?o.map(e=>`<details data-key="o${e.id}" style="margin:6px 0" ${o.length===1?"open":""}><summary><span class="k ${e.kind}">${esc(KIND[e.kind]||e.kind)}</span> &middot; ${fmt(e.start)} &middot; ${e.end?dur(e.end-e.start):"ongoing"} &middot; ${e.total} router log line(s)</summary>${e.total?`<pre>${e.lines.map(l=>fmt(l[0])+"  "+esc(l[1])).join("\n")}</pre><div class="sub">${e.before?e.before+" line(s) in the 90s before the outage. ":"The router logged nothing in the 90s before: a sudden stop suggests a crash or power loss. "}Meaningful lines (reboot, link, DHCP) are shown before routine firewall alerts.</div>`:`<div class="sub">The router sent no logs around this time. Either it was down too (crash or power loss) or syslog sending is off. A router that was alive would normally log something.</div>`}</details>`).join(""):`<div class="sub">No outages in the last 7 days, so there is nothing to correlate yet. When one happens, the router's log lines from around that moment will appear here.</div>`;
+}
+const gauge=(f,c,d)=>{const p=`M10 50 A40 40 0 0 1 90 50`;return`<svg viewBox="0 0 100 56" aria-hidden="true"><path d="${p}" pathLength="100" fill="none" stroke="var(--line)" stroke-width="9" stroke-linecap="round"/><path d="${p}" pathLength="100" fill="none" stroke="var(--${c})" stroke-width="9" stroke-linecap="round" stroke-dasharray="${Math.max(f*100,2)} 100"/></svg>`};
+function kval(id){
+ const m=KM[id],s=KD.s,l=s.last||{};
+ if(m.log)return lval(m.log);
+ if(m.lat){const v=l[m.k];return{v,txt:ms(v),f:v==null?0:Math.min(v/m.max,1),c:lvl(v,m.w,m.b),sub:m.sec[0]+" "+ms(l[m.sec[1]])}}
+ const h=s[m.up],p=h.uptime_pct;
+ return{v:p,txt:p==null?"—":p.toFixed(2)+"%",f:p==null?0:Math.max(0,Math.min((p-90)/10,1)),c:upl(p),sub:h.outages+" outage(s)"};
+}
+function drawK(){
+ if(!KD)return;
+ const tile=id=>{const m=KM[id],x=kval(id);
+  return`<div class="card gk${kSel===id?" sel":""}" data-k="${id}" role="button" tabindex="0" aria-pressed="${kSel===id}" title="Click for details"><h2>${m.t}</h2>${gauge(x.f,x.c)}<div class="big">${x.txt}</div><div class="sub">${esc(x.sub)}</div></div>`};
+ const ids=Object.keys(KM);$("kpis").innerHTML=ids.filter(i=>!KM[i].log).map(tile).join("");$("kpis2").innerHTML=ids.filter(i=>KM[i].log).map(tile).join("");
+ document.querySelectorAll(".gk").forEach(n=>{const go=()=>{kSel=kSel===n.dataset.k?null:n.dataset.k;drawK()};n.onclick=go;n.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}}});
+ drawKD();
+}
+function drawKD(){
+ $("kdetail").hidden=$("kdetail2").hidden=true;if(!kSel||!KD)return;const box=KM[kSel].log?$("kdetail2"):$("kdetail");
+ const m=KM[kSel],x=kval(kSel),{s,ser,ev}=KD,now=Date.now()/1000;
+ let rows="",win="";
+ if(m.log){rows=ldetail(m.log)}
+ else if(m.lat){
+  win=$("hours").selectedOptions[0].text;
+  const stat=(name,i)=>{const v=ser.map(r=>r[i]).filter(a=>a!=null),n=ser.length;if(!n)return`<tr><td>${name}</td><td colspan="4">no data</td></tr>`;
+   if(!v.length)return`<tr><td>${name}</td><td colspan="4">no replies</td></tr>`;
+   const so=[...v].sort((a,b)=>a-b);return`<tr><td>${name}</td><td>${ms(so[0])}</td><td>${ms(v.reduce((a,b)=>a+b,0)/v.length)}</td><td>${ms(so[Math.min(so.length-1,Math.floor(so.length*.95))])}</td><td>${ms(so[so.length-1])}</td><td>${((1-v.length/n)*100).toFixed(1)}%</td></tr>`};
+  rows=`<table class="kt"><tr><th></th><th>Min</th><th>Average</th><th>95th pct</th><th>Max</th><th>No reply</th></tr>${stat(m.t,m.i)}${stat(m.sec[0],m.sec[2])}</table><div class="sub">Statistics over the last ${win} (${ser.length} samples). Use the 1 hour / 24 hours selector below to change the window.</div>`;
+ }else{
+  const h=s[m.up],from=now-m.hrs*3600,o=ev.filter(e=>(e.end||now)>from);
+  const down=o.reduce((a,e)=>a+Math.max(0,(e.end||now)-Math.max(e.start,from)),0),by={};o.forEach(e=>by[e.kind]=(by[e.kind]||0)+1);
+  rows=`<table class="kt"><tr><td>Uptime</td><td>${h.uptime_pct==null?"—":h.uptime_pct.toFixed(2)+"%"}</td></tr><tr><td>Outages</td><td>${h.outages}</td></tr><tr><td>Total downtime</td><td>${o.length?dur(down):"none"}</td></tr>${Object.keys(by).length?`<tr><td>Types</td><td>${Object.keys(by).map(k=>by[k]+" × "+esc(KIND[k]||k)).join("<br>")}</td></tr>`:""}</table><div class="sub">${o.length?"See the Outages list below for start times and probe details.":"No outages recorded in this period."}</div>`;
+ }
+ setHTML(box,`<div class="kd"><div><h2>${m.t}</h2><div><span class="big">${x.txt}</span> <span class="kst ${x.c}">${LV[x.c]}</span></div></div><button class="kx" id="kclose" aria-label="Close details">&times;</button></div><p style="margin:8px 0">${m.what}</p>${rows}<div class="sub"><b>How the meter reads:</b> ${m.scale}</div>`);
+ box.hidden=false;$("kclose").onclick=()=>{kSel=null;drawK()};
+}
+function rebootTL(e){   // step-by-step timeline of a planned reboot, seconds from the start
+ const r=e.detail&&e.detail.reboot;if(!r)return"";
+ const at=t=>t?"+"+Math.round(t-e.start)+"s":"not seen";
+ const ip=r.wan_ip?(r.ip_changed?`new IP ${esc(r.wan_ip)} (was ${esc(r.wan_ip_before||"?")})`:`same IP ${esc(r.wan_ip)}`):"";
+ return `<div class="rtl">Router offline <b>${at(r.router_unreachable)}</b> · back <b>${at(r.router_back)}</b> · web page <b>${at(r.router_web_back)}</b> · ISP lease <b>${at(r.isp_lease)}</b>${ip?" ("+ip+")":""} · internet <b>${at(r.internet_back)}</b><br>Total: <b>${r.total_secs<60?Math.round(r.total_secs)+"s":Math.floor(r.total_secs/60)+"m "+Math.round(r.total_secs%60)+"s"}</b></div>`}
+function trafTL(e){   // throughput during the event and the Wi-Fi devices connected when it started
+ const d=e.detail||{},t=d.traffic,w=d.wifi_devices;if(!t&&!w)return"";
+ const f=v=>v==null?"—":v<10?v.toFixed(1):Math.round(v),pc=v=>v==null?"":` (${Math.round(v*100)}% of reference)`;
+ const tl=t?`<div class="rtl">${t.busy?`<b style="color:var(--bad)">Network busy.</b> `:""}Traffic: download avg <b>${f(t.down_avg)}</b> Mbps${pc(t.down_frac)}, peak ${f(t.down_max)} · upload avg <b>${f(t.up_avg)}</b> Mbps${pc(t.up_frac)}, peak ${f(t.up_max)}</div>`:"";
+ const wl=w&&w.length?`<details data-key="w${e.id}"><summary>Wi-Fi devices at the start (${w.length})</summary><div class="sub">${w.map(x=>`${esc(x.name||x.mac)}: link ${x.rate} Mbps, signal ${x.signal??"?"}%`).join("<br>")}</div></details>`:"";
+ const td=t&&t.top_devices&&t.top_devices.length?`<div class="rtl">Top devices: ${t.top_devices.map(x=>`<b>${esc(nmMac(x.mac)||x.name||x.mac)}</b> ${mbytes(x.down)} down / ${mbytes(x.up)} up`).join(" · ")}</div>`:"";
+ return tl+td+wl}
+function drawEvents(){
+ const nd=evAll.filter(e=>e.dismissed).length,rows=evAll.filter(e=>showDis||!e.dismissed);
+ const tog=nd?`<div class="sub" style="margin-top:8px"><label><input type="checkbox" id="showdis" ${showDis?"checked":""} style="width:auto;padding:0"> Show ${nd} dismissed</label></div>`:"";
+ setHTML($("events"),(rows.length?`<table><tr><th>Start</th><th>Duration</th><th>Type</th><th>Detail</th><th></th></tr>${rows.map(e=>`<tr${e.dismissed?' style="opacity:.55"':""}><td>${fmt(e.start)}</td><td>${e.end?dur(e.end-e.start):"ongoing"}</td><td class="k ${e.kind}">${KIND[e.kind]||e.kind}${e.dismissed?" (dismissed)":""}${e.detail&&e.detail.planned?`<div class="sub" style="font-weight:400">${esc(e.detail.planned)}. Not counted as an outage.</div>`:""}</td><td>${rebootTL(e)}${trafTL(e)}<details data-key="p${e.id}"><summary>probes</summary><pre>${esc(JSON.stringify(e.detail,null,1))}</pre></details></td><td>${e.end?`<button data-dis="${e.id}" data-v="${e.dismissed?0:1}" title="${e.dismissed?"Show this again":"Hide this, e.g. you caused it by saving settings. The data is kept."}">${e.dismissed?"Restore":"Dismiss"}</button>`:""}</td></tr>`).join("")}</table>`:`<span class="sub">No outages or reboots recorded yet.</span>`)+tog);
+}
+$("events").addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-dis]");
+ if(b){b.disabled=true;try{await fetch("/api/event/dismiss",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:+b.dataset.dis,dismissed:b.dataset.v==="1"})})}catch(x){}load()}
+ else if(e.target.id==="showdis"){showDis=e.target.checked;drawEvents()}
+});
+async function load(){
+ try{
+  const [s,ser,evA,lg,sg,dv,li,tr,dtr]=await Promise.all([j("/api/summary"),j("/api/series?hours="+$("hours").value),j("/api/events"),j("/api/logs"),j("/api/suggestions"),j("/api/devices"),j("/api/loginsights").catch(()=>null),j("/api/traffic?hours="+$("hours").value).catch(()=>null),j("/api/device_traffic?hours="+$("hours").value).catch(()=>null)]);
+  lastDv=dv;
+  evAll=evA;const ev=evA.filter(e=>!e.dismissed&&e.kind!=="PLANNED_REBOOT");evCache=ev;   // planned reboots are listed but are not outages
+  $("model").textContent=`${s.info.vendor} ${s.info.model}`;
+  $("meta").textContent=`${s.info.ip} · firmware ${s.info.firmware} · HW ${s.info.hardware}`+(s.monitoring_since?` · monitoring since ${fmt(s.monitoring_since)}`:"");
+  {const w=s.wan_lease,f=$("wanflag");
+   const fix=`Settings (gear), Router actions: click Restart WAN (a few seconds offline). Not back 2 min later? Reboot or power-cycle the router.`;
+   if(w&&w.status==="stale"){f.hidden=false;f.textContent=`WAN link stuck: internet is down but the router is up, and its ISP lease hasn't renewed for ${Math.round(w.ack_age/60)} min. ${fix}`;
+    try{if(window.Notification&&Notification.permission==="granted"&&window._wn!=="stale"){window._wn="stale";new Notification("WAN link stuck",{body:fix})}}catch(e){}}
+   else if(w&&w.status==="late"){const m=Math.max(0,Math.floor(w.secs_left/60));f.hidden=false;
+    f.textContent=`ISP renewal missed: the router hasn't renewed its internet lease for ${Math.round(w.ack_age)}s (normally every 450s). The internet will likely drop in ~${m} min. Act now: ${fix}`;
+    try{if(window.Notification&&Notification.permission==="granted"&&window._wn!=="late"){window._wn="late";new Notification(`Internet will drop in ~${m} min`,{body:fix})}}catch(e){}}
+   else{f.hidden=true;window._wn=0}}
+  $("state").textContent=KIND[s.state]||s.state;$("state").className="pill "+s.state;
+  KD={s,ser,ev,li};drawK();
+  setData("chart",ser,ev);setData("chart2",ser,ev);
+  if(tr){setData("chart3",tr.series,ev);
+   const rf=k=>{const r=tr.ref[k];return r.mbps==null?"not known yet":`${r.mbps<10?r.mbps.toFixed(1):Math.round(r.mbps)} Mbps (${r.source==="plan"?"your plan, from Settings":"busiest 1% of the last 7 days"})`};
+   const stale=tr.error?` <b style="color:var(--bad)">Not reading the router right now: ${esc(tr.error)}</b>`:"";
+   setHTML($("trafSub"),`Read from the router every 10 s. Download = data the router sends to your devices; upload = data they send out. Lines are averages; the faint lines are the busiest 10 s in each point. Which device used it: see Internet use by device below. Reference capacity: download ${rf("down")}, upload ${rf("up")}. An outage is flagged "network busy" when traffic averaged ${Math.round(tr.busy_fraction*100)}% of that or more.${stale}`)}
+  $("sugs").innerHTML=sg.map(([lv,t,a])=>`<div class="sug ${lv}"><b>${esc(t)}</b><span>${esc(a)}</span></div>`).join("");
+  drawEvents();
+  const nm={};dv.forEach(d=>nm[d.ip]=dname(d));
+  const deco=m=>esc(m).replace(/\b(\d{1,3}(?:\.\d{1,3}){3})\b/g,(a,ip)=>nm[ip]?`<b>${esc(nm[ip])}</b> (${ip})`:a);
+  drawDevs(dv);
+  if(dtr)drawDevTraffic(dtr);
+  $("logs").innerHTML=lg.length?lg.map(r=>`${fmt(r[0])}  [${esc(r[1])}] ${deco(r[2])}`).join("<br>"):`<span class="sub">No logs yet. Point the router's syslog server at this PC (see Suggestions).</span>`;
+ }catch(e){$("meta").textContent="Monitor not reachable: "+e}
+}
+const CH={
+ chart:{series:[{i:1,col:"#2563eb",name:"Router"},{i:4,col:"#1a8f4c",name:"Internet (1.1.1.1)"}]},
+ chart2:{series:[{i:2,col:"#8b5cf6",name:"Router web page"},{i:3,col:"#c27d0e",name:"Router DNS"},{i:6,col:"#0891b2",name:"Public DNS (1.1.1.1, reference)"}]},
+ chart3:{unit:" Mbps",min:1,cap:1e9,series:[{i:1,col:"#2563eb",name:"Download"},{i:2,col:"#c27d0e",name:"Upload"},{i:3,col:"rgba(37,99,235,.35)",name:"Download peak"},{i:4,col:"rgba(194,125,14,.35)",name:"Upload peak"}]}
+};
+let off={};try{off=JSON.parse(localStorage.getItem("chartOff")||"{}")}catch(e){}
+const saveOff=()=>{try{localStorage.setItem("chartOff",JSON.stringify(off))}catch(e){}};
+function buildLegend(id){
+ const el=$("leg-"+id),items=CH[id].series.map(s=>({k:id+":"+s.i,col:s.col,name:s.name}));
+ items.push({k:id+":ev",col:"rgba(204,51,51,.45)",name:"Outage"});
+ el.innerHTML=items.map(s=>`<span class="lg${off[s.k]?" off":""}" data-k="${s.k}" title="Click to show/hide"><i style="background:${s.col}"></i>${esc(s.name)}</span>`).join("");
+ el.querySelectorAll(".lg").forEach(n=>n.onclick=()=>{off[n.dataset.k]=!off[n.dataset.k];n.classList.toggle("off",!!off[n.dataset.k]);saveOff();draw(id)});
+ const c=$(id);
+ c.onmousemove=e=>draw(id,e.clientX-c.getBoundingClientRect().left);
+ c.onmouseleave=()=>draw(id,null);
+}
+Object.keys(CH).forEach(buildLegend);
+function setData(id,rows,ev){CH[id].rows=rows;CH[id].ev=ev;draw(id)}
+function draw(id,hx){
+ const C=CH[id],rows=C.rows||[],ev=C.ev||[],c=$(id),tip=c.parentNode.querySelector(".tip");
+ const dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;
+ const g=c.getContext("2d");g.scale(dpr,dpr);g.clearRect(0,0,W,H);tip.hidden=true;
+ const css=getComputedStyle(document.body),mut=css.getPropertyValue("--mut");
+ g.fillStyle=mut;g.font="11px system-ui";
+ if(!rows.length){g.fillText("No data yet",10,20);return}
+ const vis=C.series.filter(s=>!off[id+":"+s.i]);
+ const t0=rows[0][0],t1=rows[rows.length-1][0]||t0+1,L=36,B=18,pw=W-L-6,ph=H-B-6;
+ let mx=C.min||20;rows.forEach(r=>vis.forEach(s=>{if(r[s.i]!=null)mx=Math.max(mx,r[s.i])}));mx=Math.min(mx*1.1,C.cap||500);
+ const X=t=>L+(t-t0)/(t1-t0||1)*pw,Y=v=>6+ph-Math.min(v,mx)/mx*ph;
+ if(!off[id+":ev"]){g.fillStyle="rgba(204,51,51,.25)";ev.forEach(e=>{const a=Math.max(e.start,t0),b=Math.min(e.end||t1,t1);if(b>t0&&a<t1)g.fillRect(X(a),6,Math.max(2,X(b)-X(a)),ph)})}
+ g.strokeStyle=css.getPropertyValue("--line");g.fillStyle=mut;g.lineWidth=1;
+ for(let i=0;i<=4;i++){const v=mx*i/4,y=Y(v);g.beginPath();g.moveTo(L,y);g.lineTo(W-6,y);g.stroke();g.fillText(Math.round(v),2,y+4)}
+ for(let i=0;i<=4;i++){const t=t0+(t1-t0)*i/4;g.fillText(new Date(t*1000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),X(t)-14,H-3)}
+ if(!vis.length){g.fillText("All lines hidden - click a legend item to show it",L+10,24)}
+ vis.forEach(s=>{g.strokeStyle=s.col;g.lineWidth=1.5;g.beginPath();let pen=false;
+  rows.forEach(r=>{if(r[s.i]==null){pen=false;return}pen?g.lineTo(X(r[0]),Y(r[s.i])):g.moveTo(X(r[0]),Y(r[s.i]));pen=true});g.stroke()});
+ if(hx==null||hx<L||hx>W-6)return;
+ const tt=t0+(hx-L)/pw*(t1-t0);let lo=0,hi=rows.length-1;
+ while(lo<hi){const m=(lo+hi)>>1;rows[m][0]<tt?lo=m+1:hi=m}
+ if(lo>0&&Math.abs(rows[lo-1][0]-tt)<Math.abs(rows[lo][0]-tt))lo--;
+ const r=rows[lo],x=X(r[0]);
+ g.strokeStyle=mut;g.lineWidth=1;g.setLineDash([4,3]);g.beginPath();g.moveTo(x,6);g.lineTo(x,6+ph);g.stroke();g.setLineDash([]);
+ vis.forEach(s=>{if(r[s.i]!=null){g.fillStyle=s.col;g.beginPath();g.arc(x,Y(r[s.i]),4,0,7);g.fill()}});
+ const out=ev.find(e=>r[0]>=e.start&&r[0]<=(e.end||1e12));
+ tip.innerHTML=`<b>${new Date(r[0]*1000).toLocaleString()}</b>`+vis.map(s=>`<div><i style="background:${s.col}"></i>${esc(s.name)}: <b style="display:inline">${r[s.i]==null?"no reply":(r[s.i]<10?r[s.i].toFixed(1):Math.round(r[s.i]))+(C.unit||" ms")}</b></div>`).join("")+(out?`<div style="color:var(--bad)">&#9888; ${esc(KIND[out.kind]||out.kind)}</div>`:"");
+ tip.hidden=false;const tw=tip.offsetWidth;tip.style.left=(x+14+tw>W?x-tw-14:x+14)+"px";
+}
+addEventListener("resize",()=>Object.keys(CH).forEach(k=>draw(k)));
+const dname=d=>d.name||d.hostname||(d.hint==="router"?"Router":d.hint==="this PC"?"This PC":"");
+const ago=t=>{if(!t)return"not seen answering";const s=Date.now()/1000-t;return s<420?"online now":dur(s)+" ago"};
+let devState={filter:"all",allOpen:false,open:{}},lastDv=[];
+try{Object.assign(devState,JSON.parse(localStorage.getItem("devState")||"{}"))}catch(e){}
+const saveDev=()=>{try{localStorage.setItem("devState",JSON.stringify(devState))}catch(e){}};
+document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{devState.filter=b.dataset.v;saveDev();drawDevs(lastDv,true)});
+$("allDetails").onclick=()=>{devState.allOpen=!devState.allOpen;devState.open={};saveDev();drawDevs(lastDv,true)};
+function drawDevs(dv,force){
+ lastDv=dv;
+ const box=$("devs");if(!force&&box.contains(document.activeElement)&&["INPUT","SELECT"].includes(document.activeElement.tagName))return;
+ if(box.querySelector("button[disabled]"))return;     // a probe is running
+ const LBL={wired:"Wired",wifi:"Wi-Fi",unknown:"Unknown"};
+ const isOpen=d=>d.mac in devState.open?devState.open[d.mac]:devState.allOpen;
+ const FILTERS=["all","known","unknown","online"];
+ if(!FILTERS.includes(devState.filter))devState.filter="all";
+ const isOn=d=>d.last_seen&&Date.now()/1000-d.last_seen<420;     // same rule as "online now" in the Last seen column
+ const shown=devState.filter==="known"?dv.filter(d=>d.name):devState.filter==="unknown"?dv.filter(d=>!d.name):devState.filter==="online"?dv.filter(isOn):dv;
+ const fi=FILTERS.indexOf(devState.filter);
+ $("seg").style.setProperty("--i",fi);
+ $("seg").querySelectorAll("button").forEach((b,i)=>{b.classList.toggle("on",i===fi);b.textContent=["All","Known","Unknown","Currently connected"][i]+" ("+[dv.length,dv.filter(d=>d.name).length,dv.filter(d=>!d.name).length,dv.filter(isOn).length][i]+")"});
+ $("allDetails").textContent=devState.allOpen?"Hide all details":"Show all details";
+ $("devTitle").textContent="Devices on your network";
+ const lat=d=>{const r=d.rtt;if(!r)return"not measured yet";if(r.avg==null)return"no reply (blocks ping or asleep)";return`${r.avg} ms avg, max ${r.max} ms, jitter ${r.jitter}, loss ${r.loss}%`};
+ const what=d=>d.probe?`${esc(d.probe.guess)}${d.probe.ports.length?" (open: "+d.probe.ports.map(p=>p.port+" "+esc(p.what)).join(", ")+")":""} <span class="sub">&middot; probed ${ago(d.probe_ts)}</span>`:`<span class="sub">${esc(d.hint||"not probed yet")}</span>`;
+ const use=d=>{if(d.mac==="this-pc")return"";const mac=d.mac.toLowerCase(),per=$("hours").selectedOptions[0].text;
+  const u=dtLast&&dtLast.devices.find(x=>x.mac===mac),n=dtLast&&dtLast.now&&dtLast.now[mac];
+  const logged=u?`${mbytes(u.down)} down / ${mbytes(u.up)} up in the last ${per}, busiest 10 s ${mbps(u.peak_down)} ↓ / ${mbps(u.peak_up)} ↑${n&&(n.down||n.up)?`, now ${mbps(n.down)} ↓ / ${mbps(n.up)} ↑ Mbps`:""}`:
+   `<span class="sub">${dtLast&&dtLast.on?`none logged in the last ${per}`:"not logged (collection is off in Internet use by device)"}</span>`;
+  const a=detApps[mac];
+  const apps=!a||a.loading?`<span class="sub">Asking the router…</span>`:a.error?`<span style="color:var(--bad)">${esc(a.error)}</span>`:!a.apps.length?`<span class="sub">no app breakdown for this device in the last 24 h</span>`:
+   a.apps.slice(0,12).map(([nm])=>esc(nm)).join(" &middot; ");
+  const sites=!a||a.loading||a.error?"":!a.web_history?`<span class="sub">the router's Web History is off</span>`:!a.sites.length?`<span class="sub">none recorded yet</span>`:
+   a.sites.slice(0,30).map(x=>`${esc(x.domain)} <span class="sub">${ago2(x.last)}</span>`).join(" &middot; ");
+  return`<span style="display:block;margin-top:3px"><b>Internet use logged:</b> ${logged}</span><span style="display:block;margin-top:3px"><b>Apps, last 24 h (router's Traffic Analyzer):</b> ${apps}</span>${sites?`<span style="display:block;margin-top:3px"><b>Sites visited (router's Web History):</b> ${sites}</span>`:""}`};
+ const sel=d=>d.mac==="this-pc"?`<span class="badge wired">Wired</span>`:`<select data-mac="${esc(d.mac)}" class="lk bsel ${d.link}" title="Click to set this device's connection yourself. Choose Unknown to go back to automatic detection."><option value="unknown"${d.link==="unknown"?" selected":""}>Unknown</option><option value="wifi"${d.link==="wifi"?" selected":""}>Wi-Fi</option><option value="wired"${d.link==="wired"?" selected":""}>Wired</option></select>`;
+ box.innerHTML=!dv.length?`<span class="sub">No devices found yet.</span>`:!shown.length?`<span class="sub">${devState.filter==="unknown"?"Every device has a name. Nothing left to identify.":devState.filter==="online"?"No devices are answering right now.":"No devices have been named yet."}</span>`:`<div class="tw"><table class="dt"><tr><th>Name</th><th>IP</th><th>MAC</th><th>Maker (IEEE)</th><th>Connection</th><th>Last seen</th><th></th></tr>${shown.map(d=>`<tbody><tr class="r1"><td><input data-mac="${esc(d.mac)}" value="${esc(d.name||"")}" placeholder="${esc(d.hostname||"Unknown - click to name")}" maxlength="40" style="width:170px"></td><td>${esc(d.ip)}</td><td>${d.mac==="this-pc"?"&mdash;":esc(d.mac)}</td><td>${d.vendor?esc(d.vendor):d.hint.includes("random")?"hidden (random address)":"&mdash;"}</td><td>${sel(d)}</td><td>${ago(d.last_seen)}</td><td style="white-space:nowrap"><button class="db" data-mac="${esc(d.mac)}">${isOpen(d)?"&#9662; Details":"&#9656; Details"}</button> ${d.mac==="this-pc"?"":`<button class="pb" data-mac="${esc(d.mac)}">Probe</button>`}</td></tr>${isOpen(d)?`<tr class="r2"><td colspan="7"><span><b>Connection detail:</b> ${esc(d.link_text)} <span class="sub">(${esc(d.link_src)})</span></span><span><b>Latency to device:</b> ${lat(d)}</span>${d.router_link&&d.router_link.wireless?`<span><b>Wi-Fi link (from router):</b> ${Math.max(d.router_link.rate_in||0,d.router_link.rate_out||0)} Mbps, signal ${d.router_link.signal??"?"}% <span class="sub">(the link's top speed, not how much it is using)</span></span>`:""}<span><b>Router log lines (24h):</b> ${d.log24h}</span><span><b>What it looks like:</b> ${what(d)}</span>${use(d)}</td></tr>`:""}</tbody>`).join("")}</table></div>`;
+ shown.filter(d=>isOpen(d)&&d.mac!=="this-pc").forEach(d=>loadDetApps(d.mac.toLowerCase()));
+ box.querySelectorAll("input").forEach(i=>{const save=()=>fetch("/api/device",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mac:i.dataset.mac,name:i.value})}).then(()=>{i.blur();load()});i.onkeydown=e=>{if(e.key==="Enter")save()};i.onchange=save});
+ box.querySelectorAll(".lk").forEach(s=>s.onchange=()=>fetch("/api/link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mac:s.dataset.mac,link:s.value==="unknown"?"auto":s.value})}).then(()=>{s.blur();load()}));
+ box.querySelectorAll(".db").forEach(btn=>btn.onclick=()=>{const m=btn.dataset.mac,d=dv.find(x=>x.mac===m);devState.open[m]=!isOpen(d);saveDev();drawDevs(lastDv,true)});
+ box.querySelectorAll(".pb").forEach(btn=>btn.onclick=async()=>{const m=btn.dataset.mac;devState.open[m]=true;saveDev();btn.disabled=true;btn.textContent="Probing...";
+  try{await fetch("/api/probe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mac:m})})}catch(e){}
+  box.querySelectorAll("button[disabled]").forEach(b=>b.disabled=false);load()});
+}
+$("scan").onclick=async()=>{$("scan").textContent="Scanning...";await fetch("/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});setTimeout(()=>{$("scan").textContent="Scan now";load()},15000)};
+
+// ---------- internet use by device (Asus Traffic Analyzer counters) ----------
+const mbytes=b=>b==null?"—":b<1e6?Math.round(b/1e3)+" KB":b<1e9?(b/1e6).toFixed(b<1e7?1:0)+" MB":(b/1e9).toFixed(2)+" GB";
+const mbps=v=>v==null||v===0?"—":v<1?v.toFixed(2):v<10?v.toFixed(1):Math.round(v);
+let devApps={},dtLast=null;
+// app breakdown for open device Details rows: one router read per device, refreshed after 5 minutes
+const detApps={};
+async function loadDetApps(m){const a=detApps[m];if(a&&(a.loading||Date.now()-a.t<300000))return;
+ detApps[m]={loading:true,t:Date.now()};
+ const r=await j("/api/device_apps?sites=1&mac="+encodeURIComponent(m)).catch(e=>({error:String(e)}));
+ detApps[m]={...r,apps:r.apps||[],sites:r.sites||[],t:Date.now()};if(lastDv)drawDevs(lastDv)}
+$("dtrafOn").onchange=async e=>{const sw=e.target;sw.disabled=true;
+ try{await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({device_traffic:sw.checked})})}catch(x){}
+ sw.disabled=false;load()};
+function drawDevTraffic(d){
+ dtLast=d;const box=$("dtraf"),rows=d.devices,now=d.now||{};
+ const sw=$("dtrafOn");if(!sw.disabled)sw.checked=!!d.on;$("dtrafState").textContent=d.on?"Collecting":"Off";
+ const tot=rows.reduce((a,x)=>a+x.down+x.up,0)||1,max=rows.length?rows[0].down+rows[0].up:1;
+ const ipOf=m=>{const v=(lastDv||[]).find(y=>(y.mac||"").toLowerCase()===m),x=rows.find(y=>y.mac===m);return v&&v.ip||x&&x.ip};
+ const nm=x=>esc(nmMac(x.mac)||x.name||(x.vendor?x.vendor+" device":"Unnamed device"));
+ const appRow=x=>{const a=devApps[x.mac];if(!a)return"";
+  const body=a==="loading"?"Asking the router…":a.error?`<span style="color:var(--bad)">${esc(a.error)}</span>`:!a.apps.length?"The router has no app breakdown for this device in the last 24 h.":
+   a.apps.slice(0,12).map(([n,u,dn])=>`<span><b>${esc(n)}</b> ${mbytes(dn)} down / ${mbytes(u)} up</span>`).join("");
+  return`<tr class="r2"><td colspan="6"><span class="sub">Apps, last 24 h (router's Traffic Analyzer):</span><br>${body}</td></tr>`};
+ setHTML(box,!rows.length?`<span class="sub">${d.error?"":"No per-device traffic recorded in this period yet."}</span>`:
+  `<div class="tw"><table class="dt"><tr><th>Device</th><th>Now (Mbps)</th><th>Downloaded</th><th>Uploaded</th><th>Busiest 10 s (Mbps)</th><th></th></tr>${rows.map(x=>{const n=now[x.mac],w=Math.max(2,Math.round(100*(x.down+x.up)/max));
+   return`<tbody><tr class="r1"><td>${nm(x)}<div class="sub" style="font-size:11.5px">${esc(x.mac)}${ipOf(x.mac)?" &middot; "+esc(ipOf(x.mac)):""}</div><div style="height:4px;border-radius:2px;background:var(--acc);width:${w}%;margin-top:3px" title="${Math.round(100*(x.down+x.up)/tot)}% of all device traffic in this period"></div></td><td>${n&&(n.down||n.up)?`${mbps(n.down)} ↓ / ${mbps(n.up)} ↑`:"—"}</td><td>${mbytes(x.down)}</td><td>${mbytes(x.up)}</td><td>${mbps(x.peak_down)} ↓ / ${mbps(x.peak_up)} ↑</td><td><button class="ab" data-mac="${esc(x.mac)}">${devApps[x.mac]?"Hide apps":"Apps"}</button></td></tr>${appRow(x)}</tbody>`}).join("")}</table></div>`);
+ box.querySelectorAll(".ab").forEach(b=>b.onclick=async()=>{const m=b.dataset.mac;
+  if(devApps[m]){delete devApps[m];drawDevTraffic(dtLast);return}
+  devApps[m]="loading";drawDevTraffic(dtLast);
+  devApps[m]=await j("/api/device_apps?mac="+encodeURIComponent(m)).catch(e=>({error:String(e)}));if(devApps[m])drawDevTraffic(dtLast)});
+ const stale=d.error?` <b style="color:var(--bad)">Not reading per-device traffic right now: ${esc(d.error)}</b>`:"";
+ setHTML($("dtrafSub"),`Internet traffic only (not device-to-device inside your home), read from the router's Traffic Analyzer every 10 s for the period chosen at the top. Now = the last 10 s. The router counts each device's open connections, so a connection that closes between readings can be missed: totals are slightly low. Apps = what the router's Traffic Analyzer saw that device use in the last 24 h. ${d.on?"":"<b>Collection is off:</b> switch it on (top right) to record from now on. It switches itself off about 2 minutes after you close this page. Totals below are from when it was last on; outages while it is off won't name devices."}${stale}`);
+}
+const KIND2={ROUTER_REBOOT:"Router rebooted",PLANNED_REBOOT:"Planned reboot"};Object.assign(KIND,KIND2);
+$("hours").onchange=load;load();setInterval(load,5000);
+</script><script>
+(()=>{
+const M={
+ down:{t:"Downtime (minutes/day)",f:r=>r.outage_secs/60,u:" min",bad:"hi",d:1},
+ up:{t:"Uptime (%)",f:r=>r.ok_pct,u:"%",bad:"lo",d:2},
+ outs:{t:"Outages (count/day)",f:r=>r.outages,u:"",bad:"hi",d:0},
+ net:{t:"Internet latency, average (ms)",f:r=>r.net_avg,u:" ms",bad:"hi",d:1},
+ netp:{t:"Internet latency, 95th percentile (ms)",f:r=>r.net_p95,u:" ms",bad:"hi",d:1},
+ gw:{t:"Router latency, 95th percentile (ms)",f:r=>r.gw_p95,u:" ms",bad:"hi",d:1},
+ dns:{t:"Router DNS-limit warnings (count/day)",f:r=>r.dns_max_msgs,u:"",bad:"hi",d:0},
+ wifi:{t:"Wi-Fi reconnects (count/day)",f:r=>r.wifi_assoc,u:"",bad:"hi",d:0},
+ ren:{t:"WAN lease renewals (count/day)",f:r=>r.wan_renewals,u:"",bad:"lo",d:0}
+};
+const sel=document.getElementById("tmetric"),rng=document.getElementById("trange"),cv=document.getElementById("trend"),tip=document.getElementById("ttip");
+sel.innerHTML=Object.entries(M).map(([k,m])=>`<option value="${k}">${m.t}</option>`).join("");
+let rows=[],bars=[];
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function draw(){
+ const m=M[sel.value],dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+ cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext("2d");c.scale(dpr,dpr);c.clearRect(0,0,W,H);
+ const n=+rng.value,data=(n?rows.slice(-n):rows).filter(r=>m.f(r)!=null);bars=[];
+ document.getElementById("tsub").textContent=data.length?`${data.length} day${data.length>1?"s":""} of data, ${data[0].day} to ${data[data.length-1].day}. Hover a bar for details. Today's bar is provisional until the day ends.`:"No daily data yet.";
+ if(!data.length)return;
+ const L=44,B=22,T=8,R=6,vals=data.map(m.f);let lo=0,hi=Math.max(...vals);
+ if(m.u==="%"){lo=Math.max(0,Math.floor(Math.min(...vals)-1));hi=100}
+ if(hi<=lo)hi=lo+1;
+ c.font="11px system-ui";c.fillStyle=css("--mut");c.strokeStyle=css("--line");c.textAlign="right";
+ for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=T+(H-T-B)*(1-i/4);c.beginPath();c.moveTo(L,y);c.lineTo(W-R,y);c.stroke();c.fillText(v.toFixed(hi-lo<10?1:0),L-6,y+4)}
+ const bw=(W-L-R)/data.length,gap=Math.min(4,bw*.2);
+ data.forEach((r,i)=>{
+  const v=m.f(r),h=(H-T-B)*(Math.max(v,lo)-lo)/(hi-lo),x=L+i*bw+gap/2,y=H-B-h;
+  c.fillStyle=(m.t.startsWith("Downtime")||m.t.startsWith("Outages"))&&v>0?css("--bad"):css("--acc");
+  c.fillRect(x,y,Math.max(1,bw-gap),Math.max(v>lo?1:0,h));bars.push({x0:x,x1:x+bw-gap,r,v});
+ });
+ c.fillStyle=css("--mut");c.textAlign="center";
+ const step=Math.max(1,Math.ceil(data.length/Math.floor((W-L)/70)));
+ data.forEach((r,i)=>{if(i%step===0)c.fillText(r.day.slice(5),L+i*bw+bw/2,H-6)});
+}
+cv.onmousemove=e=>{
+ const x=e.offsetX,b=bars.find(b=>x>=b.x0-2&&x<=b.x1+2);
+ if(!b){tip.hidden=true;return}
+ const m=M[sel.value],r=b.r;
+ tip.innerHTML=`<b>${r.day}${r.final?"":" (so far)"}</b>${m.t}: ${(+b.v).toFixed(m.d)}${m.u}<br>Uptime ${r.ok_pct}% · ${r.outages} outage(s), ${Math.round(r.outage_secs/60)} min down<br>Internet avg ${r.net_avg} ms · Router p95 ${r.gw_p95} ms<br>WAN IPs: ${JSON.parse(r.wan_ips||"[]").join(", ")||"n/a"}`;
+ tip.hidden=false;const w=tip.offsetWidth;tip.style.left=Math.min(Math.max(0,e.offsetX+12),cv.clientWidth-w)+"px";
+};
+cv.onmouseleave=()=>tip.hidden=true;
+async function load(){try{rows=(await (await fetch("/api/daily")).json()).reverse();draw()}catch(e){}}
+sel.onchange=rng.onchange=draw;addEventListener("resize",draw);
+load();setInterval(load,300000);
+})();
+
+// ---------- settings ----------
+{const ntmsg=(t,ok)=>{const m=$("sd-ntmsg");m.textContent=t||"";m.style.color=ok?"var(--ok)":"var(--bad)"};
+ const ramsg=(t,ok)=>{const m=$("sd-ramsg");m.textContent=t||"";m.style.color=ok?"var(--ok)":"var(--bad)"};
+ const RACONF={renew:"Restart WAN: the internet will drop for a few seconds. Continue?",reboot:"Reboot the router? Wi-Fi and internet will be down for about 2-3 minutes."};
+ document.querySelectorAll(".ra").forEach(b=>b.onclick=async()=>{const a=b.dataset.a;if(RACONF[a]&&!confirm(RACONF[a]))return;
+  document.querySelectorAll(".ra").forEach(x=>x.disabled=true);
+  const r=await fetch("/api/router",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:a})}).then(r=>r.ok?r.json():{ok:false,error:"Not allowed from this device"}).catch(()=>({ok:false,error:"Monitor not reachable"}));
+  if(!r.ok){ramsg(r.error,false);loadS();return}
+  ramsg(a==="reboot"?"Reboot sent: the router is restarting. Waiting for it to get its ISP lease back (up to 5 min)…":"Sent. Waiting for the ISP to confirm the lease…",true);
+  const t0=Date.now(),poll=setInterval(async()=>{const s=await j("/api/settings").catch(()=>null);
+   if(s&&s.manual&&s.manual.result!=="running"||Date.now()-t0>330000){clearInterval(poll);if(dlg.open)loadS()}},5000)});
+ const dlg=$("settings"),msg=(t,ok)=>{const m=$("sd-msg");m.textContent=t||"";m.className=t?(ok?"ok":"err"):""};
+ const post=b=>fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(r=>r.ok?r.json():{ok:false,error:"Not allowed from this device"});
+ const RES={renewed:"fixed by restarting the WAN connection (a few seconds blip)",released:"fixed by release/renew (about 1 min blip)",rebooted:"fixed by rebooting the router (about 2 min outage)",failed:"failed: the router needed a power-cycle",error:"could not run",running:"running now"};
+ async function loadS(){const s=await j("/api/settings");
+  $("sd-planned").checked=s.planned_ignore;$("sd-planned").disabled=!s.editable;$("sd-schedref").disabled=!s.editable||!s.has_password;
+  $("sd-sched").textContent=schedTxt(s.reboot_schedule,s.reboot_schedule_error);
+  $("sd-auto").checked=s.auto_fix;$("sd-reboot").checked=s.auto_reboot;$("sd-reboot").disabled=!s.editable||!s.auto_fix;$("sd-pwst").innerHTML=s.has_password?'<span class="st-ok">&#10003; Saved</span>':'<span class="st-no">Not set</span>';
+  $("sd-last").textContent=s.autofix&&s.autofix.last?`Last auto-fix: ${fmt(s.autofix.last)}, ${RES[s.autofix.result]||s.autofix.result}.`:"";
+  if(s.auto_fix&&!s.has_password)$("sd-last").textContent="Auto-fix is on but can't run until the router password is saved.";
+  $("sd-test").disabled=!s.has_password||!s.editable;
+  ["sd-auto","sd-user","sd-pw","sd-save"].forEach(id=>$(id).disabled=!s.editable);$("sd-ro").hidden=s.editable;
+  $("sd-ntst").innerHTML=s.ntfy_set?'<span class="st-ok">&#10003; On</span>':'<span class="st-no">Off</span>';
+  $("sd-nt").value=s.editable?(s.ntfy_topic||""):(s.ntfy_set?"(hidden on this device)":"");
+  ["sd-nt","sd-ntsave","sd-ntgen"].forEach(id=>$(id).disabled=!s.editable||s.ntfy_env);$("sd-nttest").disabled=!s.editable||!s.ntfy_set;
+  document.querySelectorAll(".ra").forEach(b=>b.disabled=!s.editable||!s.has_password||(s.autofix&&s.autofix.busy));
+  const m=s.manual;if(m&&m.action){const n={renew:"Restart WAN",release_renew:"Release + renew",reboot:"Reboot"}[m.action];
+   const R={running:"running…",ok:"done: the ISP confirmed the lease.",noack:"sent, but the router log shows no ISP confirmation yet. Check the WAN tile.",sent:"sent: the router is restarting (about 2 min).",ignored:"failed: the router ignored the release (same address 15 s later). Try Reboot."};
+   ramsg(`Last action (${fmt(m.last)}): ${n} ${R[m.result]||m.result}`,m.result!=="noack"&&!String(m.result).startsWith("error"))}
+  $("sd-ntnote").textContent=s.ntfy_env?"Set by the NTFY_TOPIC environment variable; change it there.":(s.ntfy_server!=="https://ntfy.sh"?"Server: "+s.ntfy_server:"")}
+ $("sd-ntgen").onclick=()=>{const a=new Uint8Array(8);crypto.getRandomValues(a);
+  $("sd-nt").value="router-alerts-"+[...a].map(b=>b.toString(16).padStart(2,"0")).join("");ntmsg("New topic generated. Click Save, then subscribe to it in the ntfy app.",true)};
+ $("sd-ntform").onsubmit=async e=>{e.preventDefault();const t=$("sd-nt").value.trim();
+  const r=await post({ntfy_topic:t});ntmsg(r.ok?(t?"Topic saved. Make sure your phone is subscribed to it.":"Topic removed: phone alerts are off."):r.error,r.ok);loadS()};
+ $("sd-nttest").onclick=async()=>{$("sd-nttest").disabled=true;ntmsg("Sending…",true);
+  const r=await post({ntfy_test:true});$("sd-nttest").disabled=false;ntmsg(r.ok?"Test alert sent. Check your phone.":r.error,r.ok)};
+ $("gear").onclick=()=>{msg("");ntmsg("");$("sd-pw").value="";loadS();dlg.showModal()};
+ $("sd-close").onclick=()=>dlg.close();
+ dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});
+ const schedTxt=(c,err)=>{if(!c)return err?`Couldn't read the router's reboot schedule: ${err}`:"The router has no reboot schedule set. Reboots from the Reboot button are still recognised.";
+  const t=String(c.hour).padStart(2,"0")+":"+String(c.minute).padStart(2,"0"),D=["","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  return `Router schedule: reboots ${c.days==="daily"?"every day":"every "+[].concat(c.days).map(d=>D[d]||"day "+d).join(", ")} at ${t}.`};
+ $("sd-planned").onchange=async e=>{const r=await post({planned_reboot_ignore:e.target.checked});msg(r.ok?(e.target.checked?"Planned reboots will be recorded as reboots, not outages.":"Planned reboots will count as outages."):r.error,r.ok);loadS()};
+ $("sd-schedref").onclick=async()=>{$("sd-schedref").disabled=true;const r=await post({reboot_schedule_refresh:true});
+  $("sd-sched").textContent=r.ok?schedTxt(r.reboot_schedule):r.error;$("sd-schedref").disabled=false};
+ $("sd-reboot").onchange=async e=>{const r=await post({auto_reboot:e.target.checked});msg(r.ok?`Auto-reboot turned ${e.target.checked?"on":"off"}.`:r.error,r.ok);loadS()};
+ const loadPlan=async()=>{const t=await j("/api/traffic?hours=0.01").catch(()=>null),s=await j("/api/settings").catch(()=>null);
+  if(t){$("sd-pdown").value=t.plan.down??"";$("sd-pup").value=t.plan.up??""}
+  ["sd-pdown","sd-pup","sd-plansave"].forEach(id=>$(id).disabled=!(s&&s.editable))};
+ $("gear").addEventListener("click",loadPlan);
+ $("sd-planform").onsubmit=async e=>{e.preventDefault();const m=$("sd-planmsg");
+  const r=await post({plan_down_mbps:$("sd-pdown").value,plan_up_mbps:$("sd-pup").value});
+  m.textContent=r.ok?"Plan speed saved.":r.error;m.style.color=r.ok?"var(--ok)":"var(--bad)";loadPlan()};
+ $("sd-auto").onchange=async e=>{const r=await post({auto_fix:e.target.checked});msg(r.ok?`Auto-fix turned ${e.target.checked?"on":"off"}.`:r.error,r.ok);loadS()};
+ $("sd-form").onsubmit=async e=>{e.preventDefault();const pw=$("sd-pw").value,user=$("sd-user").value.trim();if(!user||!pw)return msg("Enter the username and password first.",false);
+  $("sd-save").disabled=true;msg("Checking the password with the router…",true);
+  const r=await post({router_password:pw,router_user:user});$("sd-pw").value="";$("sd-save").disabled=false;
+  msg(r.ok?"Password verified and saved.":r.error,r.ok);loadS()};
+ $("sd-test").onclick=async()=>{$("sd-test").disabled=true;msg("Logging in to the router…",true);
+  const r=await post({test:true});$("sd-test").disabled=false;
+  msg(r.ok?`Login OK. Internet connection: ${r.wan&&r.wan.status||"unknown"}.`:r.error,r.ok)};
+}
+</script></body></html>
