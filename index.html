@@ -304,9 +304,12 @@ $("events").addEventListener("click",async e=>{
  if(b){b.disabled=true;try{await fetch("/api/event/dismiss",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:+b.dataset.dis,dismissed:b.dataset.v==="1"})})}catch(x){}load()}
  else if(e.target.id==="showdis"){showDis=e.target.checked;drawEvents()}
 });
+let loadSeq=0;
 async function load(){
+ const seq=++loadSeq;
  try{
   const [s,ser,evA,lg,sg,dv,li,tr,dtr]=await Promise.all([j("/api/summary"),j("/api/series?hours="+$("hours").value),j("/api/events"),j("/api/logs"),j("/api/suggestions"),j("/api/devices"),j("/api/loginsights").catch(()=>null),j("/api/traffic?hours="+$("hours").value).catch(()=>null),j("/api/device_traffic?hours="+$("hours").value).catch(()=>null)]);
+  if(seq!==loadSeq)return;   // a newer refresh (e.g. after changing the time range) started; drop this stale one
   lastDv=dv;
   evAll=evA;const ev=evA.filter(e=>!e.dismissed&&e.kind!=="PLANNED_REBOOT");evCache=ev;   // planned reboots are listed but are not outages
   $("model").textContent=`${s.info.vendor} ${s.info.model}`;

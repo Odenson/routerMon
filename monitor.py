@@ -1278,8 +1278,16 @@ class H(BaseHTTPRequestHandler):
         elif u.path == "/api/series":
             hrs = float(p.get("hours", ["1"])[0]); since = vs(time.time() - hrs * 3600)
             rows = q("SELECT ts,gw,web,dns,net1,net2,pubdns,state FROM samples WHERE ts>? ORDER BY ts", (since,))
-            step = max(1, len(rows) // 1500)
-            self.send_json(rows[::step])
+            if len(rows) > 1500:
+                # Thin to ~1500 points by keeping the first sample in each clock-aligned time slot.
+                # Slots are fixed to the clock (not to the window start), so the same samples are
+                # kept on every refresh and the chart doesn't reshuffle as the window slides.
+                b = hrs * 3600 / 1500; out = []; last = None
+                for r in rows:
+                    k = int(r[0] // b)
+                    if k != last: out.append(r); last = k
+                rows = out
+            self.send_json(rows)
         elif u.path == "/api/events":
             rows = q("SELECT id,start,end,kind,detail,COALESCE(dismissed,0) FROM events WHERE start>=? ORDER BY start DESC LIMIT 100", (view_since(),))
             self.send_json([{"id": r[0], "start": r[1], "end": r[2], "kind": r[3], "detail": json.loads(r[4] or "{}"), "dismissed": bool(r[5])} for r in rows])
